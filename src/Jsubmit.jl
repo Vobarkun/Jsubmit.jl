@@ -182,10 +182,10 @@ function runjob(func, path; distributed = false)
     if isdefined(m, :CUDA)
         # GPUs that several workers on a node can see are counted once, by their UUID
         gpus = unique(reduce(vcat, asyncmap(p -> remotecall_fetch(gpuinfo, p, m.CUDA), distributed ? workers() : [myid()])))
-        for host in unique(first.(gpus))
-            devnames = [name for (h, _, name) in gpus if h == host]
-            devstrings = ["$(sum(devnames .== n)) × $n" for n in unique(devnames)]
-            printlog("Using $(join(devstrings, ", "))$(distributed ? " on $host" : "")")
+        for name in unique(last.(gpus))
+            gpuhosts = [h for (h, _, n) in gpus if n == name]
+            hoststring = join(["$h ($(count(==(h), gpuhosts)))" for h in unique(gpuhosts)], ", ")
+            printlog("Using $(length(gpuhosts)) × $name$(distributed ? " on $hoststring" : "")")
         end
     end
 
@@ -272,7 +272,7 @@ function jobscript(jobname, jobfunc;
         ntasks = nothing, nodes = nothing,
         exclusive = isnothing(ntasks), partition = "p16,p20,p32,p40",
         ngpus = isnothing(ntasks) ? 0 : 1, gputype = "", memory = exclusive ? "0" : "20G",
-        ncpus = nothing
+        ncpus = nothing, walltime = 24,
     )
     array = isnothing(narray) ? "" : "\n#SBATCH --array=1-$(narray)%$(nconcurrent)"
     gpus = "$gputype$(isempty(gputype) ? "" : ":")$ngpus"
@@ -309,7 +309,7 @@ function jobscript(jobname, jobfunc;
 
     #SBATCH --partition $partition
     #SBATCH --dependency=singleton
-    #SBATCH --time=24:00:00
+    #SBATCH --time=$(walltime):00:00
 
     $resources
 
