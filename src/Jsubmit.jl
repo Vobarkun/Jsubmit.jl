@@ -272,7 +272,7 @@ function jobscript(jobname, jobfunc;
         ntasks = nothing, nodes = nothing,
         exclusive = isnothing(ntasks), partition = "p16,p20,p32,p40",
         ngpus = isnothing(ntasks) ? 0 : 1, gputype = "", memory = exclusive ? "0" : "20G",
-        ncpus = nothing, walltime = 24,
+        ncpus = nothing, walltime = 24, randomsleep = false,
     )
     array = isnothing(narray) ? "" : "\n#SBATCH --array=1-$(narray)%$(nconcurrent)"
     gpus = "$gputype$(isempty(gputype) ? "" : ":")$ngpus"
@@ -318,9 +318,9 @@ function jobscript(jobname, jobfunc;
     #SBATCH --output=%x$(nconcurrent > 1 ? "_%a" : "").out
     #SBATCH --error=%x$(nconcurrent > 1 ? "_%a" : "").out
     $(isnothing(narray) ? "" : "#SBATCH --open-mode=append")
-
     $(exclusive ? "#SBATCH --exclusive\n" : "")$array
     
+    $(randomsleep ? "sleep \$((RANDOM % 120))" : "")
     $launch
     """
 end
